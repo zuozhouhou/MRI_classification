@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MRI预测分类模型建立与评估</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.1/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            display: flex;
+            background-color: #f5f9fc;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        /* 左侧目录导航 */
+        .sidebar {
+            width: 280px;
+            background: linear-gradient(180deg, #1a5f7a 0%, #0a3d62 100%);
+            color: white;
+            height: 100vh;
+            position: fixed;
+            overflow-y: auto;
+            padding: 20px 0;
+            box-shadow: 3px 0 10px rgba(0, 0, 0, 0.1);
+            z-index: 100;
+        }
+        
+        .sidebar-header {
+            padding: 0 20px 20px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 20px;
+        }
+        
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .sidebar-header h2 i {
+            color: #57cad5;
+        }
+        
+        .sidebar-nav {
+            list-style: none;
+        }
+        
+        .sidebar-nav li {
+            margin-bottom: 5px;
+        }
+        
+        .sidebar-nav a {
+            display: block;
+            color: #e0e0e0;
+            padding: 12px 25px;
+            text-decoration: none;
+            transition: all 0.3s ease;
+            border-left: 4px solid transparent;
+            font-weight: 500;
+        }
+        
+        .sidebar-nav a:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+            color: white;
+            border-left: 4px solid #57cad5;
+        }
+        
+        .sidebar-nav a.active {
+            background-color: rgba(255, 255, 255, 0.15);
+            color: white;
+            border-left: 4px solid #57cad5;
+        }
+        
+        .sidebar-nav a i {
+            margin-right: 10px;
+            width: 20px;
+            text-align: center;
+        }
+        
+        /* 右侧主内容区域 */
+        .main-content {
+            flex: 1;
+            margin-left: 280px;
+            padding: 30px 40px;
+            max-width: calc(100% - 280px);
+        }
+        
+        /* 标题区域 */
+        .header {
+            margin-bottom: 40px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #e0e0e0;
+        }
+        
+        .header h1 {
+            color: #0a3d62;
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            color: #5a6c7d;
+            font-size: 1.1rem;
+            max-width: 800px;
+        }
+        
+        /* 内容部分 */
+        .section {
+            background-color: white;
+            border-radius: 10px;
+            padding: 30px;
+            margin-bottom: 40px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.05);
+            transition: transform 0.3s ease;
+        }
+        
+        .section:hover {
+            transform: translateY(-5px);
+        }
+        
+        .section h2 {
+            color: #0a3d62;
+            font-size: 1.8rem;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #57cad5;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .section h2 i {
+            color: #57cad5;
+        }
+        
+        .section h3 {
+            color: #1a5f7a;
+            margin: 25px 0 15px;
+            font-size: 1.4rem;
+        }
+        
+        .section p {
+            margin-bottom: 15px;
+            color: #444;
+        }
+        
+        .section ul, .section ol {
+            margin-left: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .section li {
+            margin-bottom: 8px;
+            color: #444;
+        }
+        
+        /* Jupyter Notebook样式代码块 */
+        .code-container {
+            background-color: #f8f9fa;
+            border-radius: 8px;
+            overflow: hidden;
+            margin: 25px 0;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e0e0e0;
+        }
+        
+        .code-header {
+            background-color: #0a3d62;
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-family: monospace;
+            font-size: 0.9rem;
+        }
+        
+        .code-header span {
+            font-weight: 600;
+        }
+        
+        .code-body {
+            padding: 20px;
+            overflow-x: auto;
+            background-color: #f8f9fa;
+        }
+        
+        pre {
+            margin: 0;
+            font-family: 'Consolas', 'Monaco', 'Courier New', monospace;
+            font-size: 14px;
+            line-height: 1.5;
+            color: #333;
+            white-space: pre-wrap;
+        }
+        
+        .code-keyword {
+            color: #d73a49;
+            font-weight: bold;
+        }
+        
+        .code-function {
+            color: #6f42c1;
+        }
+        
+        .code-string {
+            color: #032f62;
+        }
+        
+        .code-comment {
+            color: #6a737d;
+            font-style: italic;
+        }
+        
+        .code-number {
+            color: #005cc5;
+        }
+        
+        /* 模型评估指标卡片 */
+        .metrics-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 20px;
+            margin: 25px 0;
+        }
+        
+        .metric-card {
+            background-color: #f0f7ff;
+            border-radius: 8px;
+            padding: 20px;
+            text-align: center;
+            border-left: 5px solid #57cad5;
+            transition: all 0.3s ease;
+        }
+        
+        .metric-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .metric-value {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #0a3d62;
+            margin-bottom: 5px;
+        }
+        
+        .metric-label {
+            font-size: 0.9rem;
+            color: #5a6c7d;
+        }
+        
+        /* 可视化图表容器 */
+        .chart-container {
+            background-color: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 25px 0;
+            border: 1px solid #e0e0e0;
+            text-align: center;
+        }
+        
+        .chart-placeholder {
+            height: 300px;
+            background: linear-gradient(180deg, #f8f9fa 0%, #e9ecef 100%);
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            color: #6c757d;
+            font-size: 1.1rem;
+        }
+        
+        .chart-placeholder i {
+            font-size: 3rem;
+            margin-bottom: 15px;
+            color: #57cad5;
+        }
+        .image-container {
+            background-color: white;
+            border-radius: 8px;
+            padding: 5px;
+            margin: 5px auto;
+            border: 1px solid #e0e0e0;
+            text-align: center;
+            max-width: 100%;
+        }
+        
+        .image-title {
+            text-align: center;
+            font-size: 1.3rem;
+            color: #0a3d62;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+        
+        .multi-chart-container {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        
+        .subplot {
+            flex: 1;
+            min-width: 300px;
+            max-width: 48%;
+            background-color: #f8f9fa;
+            border-radius: 6px;
+            padding: 5px;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.08);
+            transition: transform 0.3s ease;
+        }
+        
+        .subplot:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .subplot-title {
+            text-align: center;
+            font-size: 1.1rem;
+            color: #1a5f7a;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        .subplot-image {
+            width: 100%;
+            height: 250px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border-radius: 4px;
+            margin-bottom: 5px;
+        }
+        
+        .subplot-image2 {
+            width: 100%;
+            height: 320px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border-radius: 4px;
+            margin-bottom: 5px;
+        }
+        .subplot-description {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #5a6c7d;
+            line-height: 1.5;
+        }
+        
+        .image-note {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 15px;
+            font-style: italic;
+        }
+        
+        /* 单图容器 */
+        .single-image-container {
+            max-width: 80%;
+            margin: 30px auto;
+            text-align: center;
+        }
+        
+        .single-image {
+            width: 100%;
+            height: 350px;
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* 响应式设计 */
+        @media (max-width: 1024px) {
+            .sidebar {
+                width: 240px;
+            }
+            
+            .main-content {
+                margin-left: 240px;
+                max-width: calc(100% - 240px);
+                padding: 25px 30px;
+            }
+        }
+        
+        @media (max-width: 768px) {
+            body {
+                flex-direction: column;
+            }
+            
+            .sidebar {
+                width: 100%;
+                height: auto;
+                position: relative;
+                max-height: 300px;
+            }
+            
+            .main-content {
+                margin-left: 0;
+                max-width: 100%;
+                padding: 25px 20px;
+            }
+            
+            .metrics-container {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+        
+        @media (max-width: 480px) {
+            .metrics-container {
+                grid-template-columns: 1fr;
+            }
+            
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .section {
+                padding: 20px;
+            }
+        }
+        
+        /* 滚动提示 */
+        .scroll-hint {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background-color: #0a3d62;
+            color: white;
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            z-index: 99;
+            transition: all 0.3s ease;
+        }
+        
+        .scroll-hint:hover {
+            background-color: #1a5f7a;
+            transform: scale(1.1);
+        }
+        /* 表格样式 - 新增居中样式 */
+        .table-container {
+            overflow-x: auto;
+            margin: 25px auto;
+            border-radius: 8px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            border: 1px solid #e0e0e0;
+            max-width: 95%;
+        }
+        
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.95rem;
+            margin: 0 auto;
+        }
+        
+        table caption {
+            padding: 15px 20px;
+            background-color: #0a3d62;
+            color: white;
+            font-weight: 600;
+            font-size: 1.1rem;
+            caption-side: top;
+        }
+        
+        thead {
+            background-color: #f0f7ff;
+        }
+        
+        th {
+            padding: 15px 20px;
+            text-align: center;
+            font-weight: 600;
+            color: #1a5f7a;
+            border-bottom: 2px solid #57cad5;
+            white-space: nowrap;
+        }
+        
+        td {
+            padding: 12px 20px;
+            border-bottom: 1px solid #e0e0e0;
+            color: #444;
+            text-align: center;
+        }
+        
+        tbody tr {
+            transition: background-color 0.2s ease;
+        }
+        
+        tbody tr:hover {
+            background-color: #f8f9fa;
+        }
+        
+        tbody tr:last-child td {
+            border-bottom: none;
+        }
+        
+        /* 斑马纹表格 */
+        .table-zebra tbody tr:nth-child(even) {
+            background-color: #f8f9fa;
+        }
+        
+        .table-zebra tbody tr:nth-child(even):hover {
+            background-color: #f0f7ff;
+        }
+        .table-note {
+            text-align: center;
+            font-size: 0.9rem;
+            color: #666;
+            margin-top: 10px;
+            font-style: italic;
+        }
+    </style>
+</head>
+<body>
+    <!-- 左侧目录导航 -->
+    <nav class="sidebar">
+        <div class="sidebar-header">
+            <h2><i class="fas fa-stethoscope"></i> MRI预测分类模型</h2>
+            <p style="color: #a0c8e0; font-size: 0.9rem; margin-top: 5px;">建立与评估流程</p>
+        </div>
+        <ul class="sidebar-nav">
+            <li><a href="#intro" class="active"><i class="fas fa-home"></i> 项目简介</a></li>
+            <li><a href="#data-reading"><i class="fas fa-database"></i> 数据读取</a></li>
+            <li><a href="#preprocessing"><i class="fas fa-filter"></i> 数据预处理</a></li>
+            <li><a href="#statistics"><i class="fas fa-chart-bar"></i> 统计分析</a></li>
+            <li><a href="#model-building"><i class="fas fa-brain"></i> 预测模型建立</a></li>
+            <li><a href="#evaluation"><i class="fas fa-chart-line"></i> 模型评估与可视化</a></li>
+            <li><a href="#conclusion"><i class="fas fa-flag-checkered"></i> 结论与展望</a></li>
+        </ul>
+    </nav>
+    
+    <!-- 右侧主内容区域 -->
+    <main class="main-content">
+        <!-- 标题区域 -->
+        <header class="header">
+            <h1>MRI预测分类模型：脑肿瘤的智能识别</h1>
+            <p>借助MRI图像数据集构建基于MRI图像预测脑肿瘤的深度学习模型，在测试集的准确率达89.50%。</p>
+        </header>
+        
+        <!-- 项目简介 -->
+        <section id="intro" class="section">
+            <h2><i class="fas fa-home"></i> 项目简介</h2>
+            <h3>研究背景</h3>
+            <p>脑肿瘤的及早诊断有利于制定和应用治疗计划，提高患者的生存率。MRI（磁共振成像）是脑肿瘤诊断与分型中应用广泛的一种成像方法，基于MRI的脑肿瘤诊断依赖于临床医师的知识和经验，若利用深度学习训练相关诊断模型应用于脑肿瘤诊断，则可在一定程度上排除人的主观性、将临床医师从繁重的人工诊断任务中解放出来，并有望达到等同于甚至超过临床高级医师的准确度。</p>
+            
+            <h3>研究目标</h3>
+            <ul>
+                <li>建立一个基于MRI图像准确预测脑肿瘤的模型</li>
+                <li>为医师的临床决策提供参考</li>
+                <li>探索先进的深度学习模型能否转化为医学图像识别的强力工具</li>
+            </ul>
+            
+            <h3>数据集简介</h3>
+            <p>本模型使用公开的<a href="https://www.kaggle.com/datasets/shuvokumarbasakbd/brain-tumors-mri-crystal-clean-colorized-mri-data">MRI彩色图像数据集</a>，其脑肿瘤分类标签如下表：</p>
+            <div class="center-table-wrapper">
+                <div class="table-container table-narrow">
+                    <table class="table-zebra">
+                        <caption>图像数据集的分类标签统计</caption>
+                        <thead>
+                            <tr>
+                                <th>数据集</th>
+                                <th>glioma_tumor</th>
+                                <th>meningioma_tumor</th>
+                                <th>Normal</th>
+                                <th>pituitary_tumor</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>训练集</td>
+                                <td>1000</td>
+                                <td>1000</td>
+                                <td>1000</td>
+                                <td>1000</td>
+                            </tr>
+                            <tr>
+                                <td>验证集</td>
+                                <td>200</td>
+                                <td>200</td>
+                                <td>200</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>测试集</td>
+                                <td>200</td>
+                                <td>200</td>
+                                <td>200</td>
+                                <td>200</td>
+                            </tr>
+                         </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+        
+        <!-- 数据读取 -->
+        <section id="data-reading" class="section">
+            <h2><i class="fas fa-database"></i> 数据读取</h2>
+            <p>利用Python库torchvision的datasets.ImageFolder批量读取图像文件并联系相应的分类标签，再使用Python库numpy转化为numpy数组：</p>
+            
+            <div class="code-container">
+                <div class="code-header">
+                    <span>关联分类标签的图像数据集读取</span>
+                    <span>Python</span>
+                </div>
+                <div class="code-body">
+                    <pre><code><span class="code-keyword">import</span> tqdm
+<span class="code-keyword">import</span> numpy <span class="code-keyword">as</span> np
+<span class="code-keyword">from</span> torchvision.datasets <span class="code-keyword">import</span> ImageFolder
+
+<span class="code-comment"># 使用 ImageFolder 加载数据集</span>
+dataset = ImageFolder(root=input_dir, transform=base_transform)
+
+<span class="code-comment"># 存储所有图像和标签</span>
+all_images = []
+all_labels = []
+
+<span class="code-comment"># 遍历数据集中的每个图像</span>
+<span class="code-keyword">for</span> idx <span class="code-keyword">in</span> tqdm(range(len(dataset))):
+    original_image, label = dataset[idx]
+    <span class="code-comment"># 添加原始图像</span>
+    all_images.append(np.array(original_image))
+    all_labels.append(label)
+
+<span class="code-comment"># 转换为 numpy 数组</span>
+images_array = np.array(all_images)
+labels_array = np.array(all_labels)
+</code></pre>
+                </div>
+            </div>            
+        </section>
+        
+        <!-- 数据预处理 -->
+        <section id="preprocessing" class="section">
+            <h2><i class="fas fa-filter"></i> 数据预处理</h2>
+            <p>除<a href="https://www.kaggle.com/datasets/shuvokumarbasakbd/brain-tumors-mri-crystal-clean-colorized-mri-data">数据集发布者自述的数据预处理</a>之外，为确保模型输入一致性，按照Python库glob所搜索到的训练集的第一张图像（224×224像素），将所有图像调整为统一尺寸：</p>
+            
+            <div class="code-container">
+                <div class="code-header">
+                    <span>图像统一尺寸</span>
+                    <span>Python</span>
+                </div>
+                <div class="code-body">
+                     <pre><code><span class="code-keyword">import</span> os, glob
+<span class="code-keyword">from</span> PIL <span class="code-keyword">import</span> Image
+<span class="code-keyword">import</span> torchvision.transforms <span class="code-keyword">as</span> transforms
+<span class="code-keyword">from</span> torchvision.datasets <span class="code-keyword">import</span> ImageFolder
+
+<span class="code-comment"># 获取训练集的第一张图像的尺寸</span>
+base_dir = <span class="code-string">"dataset"</span>
+train_dir = os.path.join(base_dir, <span class="code-string">"train"</span>)
+
+train_image_search = train_dir + <span class="code-string">"/*/*.jpg"</span>
+train_image_list = glob.glob(train_image_search)
+train_image_sample = Image.open(train_image_list[0])
+
+<span class="code-comment"># 图像尺寸统一</span>
+transform = transforms.Compose([
+    transforms.Resize(train_image_sample.size),
+    transforms.ToTensor()
+])
+
+<span class="code-comment"># 使用 ImageFolder 加载数据集</span>
+dataset = ImageFolder(root=input_dir, transform=transform)
+</code></pre>
+                </div>
+            </div>
+            <p>随后，根据训练集在3个通道上的平均值和标准差，对训练集、验证集、测试集的像素值进行<strong>标准化</strong>，从而使得训练集、验证集、测试集在3个通道上的平均值都接近0，在3个通道上的标准差都接近1，以利于模型训练。</p>
+            <p>此外，为提升模型泛化能力，按照<a href="https://pubs.rsna.org/doi/10.1148/ryai.240206">文献</a>所用的B类数据增强中的随机仿射变换，对训练集进行随机仿射变换以进行<strong>数据增强</strong>，使训练集扩大到原来的4倍。同时进行另一次不进行数据增强的训练对比训练效果。</p>
+             <p>相关代码如下：</p>
+            <div class="code-container">
+                <div class="code-header">
+                    <span>数据增强、数据标准化</span>
+                    <span>Python</span>
+                </div>
+                <div class="code-body">
+                     <pre><code><span class="code-keyword">import</span> torchvision.transforms <span class="code-keyword">as</span> transforms
+
+<span class="code-comment"># 计算训练集的平均值、标准差（限于篇幅，不展示compute_dataset_stats的定义）</span>
+mean_np, std_np = compute_dataset_stats(train_dir = train_dir)
+
+augmentation_transform = transforms.Compose([
+    transforms.Resize(train_image_sample.size),
+    transforms.RandomAffine(
+        degrees=10, <span class="code-comment"># 旋转角度范围</span>
+        translate=(0.1, 0.1), <span class="code-comment"># 平移量范围</span>
+        scale=(0.9, 1.1), <span class="code-comment"># 缩放因子范围</span>
+        shear=10 <span class="code-comment"># 剪切角度范围</span>
+    ), 
+    transforms.ToTensor(),
+    transforms.Normalize(mean=mean_np, std=std_np)  <span class="code-comment"># 数据标准化</span>
+    ])</code></pre>
+                </div>
+            </div>
+        </section>
+        
+        <!-- 统计分析 -->
+        <section id="statistics" class="section">
+            <h2><i class="fas fa-chart-bar"></i> 统计分析</h2>
+            <p><strong>类别分布统计</strong>见“数据集简介”，统计结果显示该数据集是一个类别均衡的数据集，不会出现预测结果极端偏向多数类的情况。</p>
+            <p>至于<strong>图像尺寸分布</strong>，在该数据集的5600张图片中，4995张图片的尺寸是224×224像素，522张图片的尺寸是512×512像素，其余83张图片的尺寸是其他尺寸。因此，将每张图片的尺寸统一为224×224像素，对绝大多数图片不造成实际影响。</p>
+            <p>关于<strong>图像像素值统计</strong>，各图片统一尺寸为224×224像素后，其像素值的统计结果如下表。在相同颜色通道上，训练集、验证集、测试集的平均值和标准差极为接近，因此使用训练集在各颜色通道上的平均值和标准差对整个数据集进行标准化，能使整个数据集在各颜色通道上的平均值非常接近0，标准差非常接近1，且不会由此引发数据泄露的问题。</p>
+            <div class="center-table-wrapper">
+                <div class="table-container table-narrow">
+                    <table class="table-zebra">
+                        <caption>图像像素值统计</caption>
+                        <thead>
+                            <tr>
+                                <th>数据集</th>
+                                <th>通道</th>
+                                <th>平均值</th>
+                                <th>标准差</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td rowspan="3">训练集</td>
+                                <td>R通道</td>
+                                <td>0.185</td>
+                                <td>0.290</td>
+                            </tr>
+                            <tr>
+                                <td>G通道</td>
+                                <td>0.281</td>
+                                <td>0.366</td>
+                            </tr>
+                            <tr>
+                                <td>B通道</td>
+                                <td>0.587</td>
+                                <td>0.296</td>
+                            </tr>
+                                <td rowspan="3">验证集</td>
+                                <td>R通道</td>
+                                <td>0.186</td>
+                                <td>0.289</td>
+                            </tr>
+                            <tr>
+                                <td>G通道</td>
+                                <td>0.278</td>
+                                <td>0.364</td>
+                            </tr>
+                            <tr>
+                                <td>B通道</td>
+                                <td>0.584</td>
+                                <td>0.294</td>
+                            </tr>
+                                <td rowspan="3">测试集</td>
+                                <td>R通道</td>
+                                <td>0.191</td>
+                                <td>0.292</td>
+                            </tr>
+                            <tr>
+                                <td>G通道</td>
+                                <td>0.291</td>
+                                <td>0.372</td>
+                            </tr>
+                            <tr>
+                                <td>B通道</td>
+                                <td>0.594</td>
+                                <td>0.297</td>
+                            </tr>
+                         </tbody>
+                    </table>
+                </div>
+            </div>            
+        </section>
+        
+        <!-- 预测模型建立 -->
+        <section id="model-building" class="section">
+            <h2><i class="fas fa-brain"></i> 预测模型建立</h2>
+            <p>采用双分支神经网络，两个分支分别是<a href="https://ieeexplore.ieee.org/abstract/document/9879380">Swin Transformer V2</a>和<a href="https://proceedings.mlr.press/v139/tan21a.html">EfficientNetV2</a>，每个分支预测一个概率向量，平均后作为该模型最终预测的概率向量。其代码如下：</p>
+
+
+            <div class="code-container">
+                <div class="code-header">
+                    <span>模型构建代码</span>
+                    <span>Python</span>
+                </div>
+                <div class="code-body">
+                     <pre><code><span class="code-keyword">import</span> torch
+<span class="code-keyword">import</span> torch.nn <span class="code-keyword">as</span> nn
+<span class="code-keyword">import</span> timm
+
+<span class="code-comment"># 双分支模型</span>
+class SwinEfficientNetDualModel(nn.Module):
+    def __init__(self, num_classes=4, swin_model_name='swinv2_cr_tiny_224', efficientnet_model_name='tf_efficientnetv2_b0'):
+        super(SwinEfficientNetDualModel, self).__init__()
+        <span class="code-comment"># Swin Transformer V2 分支</span>
+        self.swin_model = timm.create_model(
+            swin_model_name,
+            pretrained=False,
+            num_classes=0  <span class="code-comment"># 不使用分类头，获取特征</span>
+        )
+        <span class="code-comment"># EfficientNet V2 分支</span>
+        self.efficientnet_model = timm.create_model(
+            efficientnet_model_name,
+            pretrained=False,
+            num_classes=0  <span class="code-comment"># 不使用分类头，获取特征</span>
+        )
+        <span class="code-comment"># 获取两个模型的输出特征维度</span>
+        swin_features = self.swin_model.num_features
+        efficientnet_features = self.efficientnet_model.num_features
+        <span class="code-comment"># 分类头</span>
+        self.swin_classifier = nn.Linear(swin_features, num_classes)
+        self.efficientnet_classifier = nn.Linear(efficientnet_features, num_classes)
+        <span class="code-comment"># Dropout 用于正则化</span>
+        self.dropout = nn.Dropout(0.2)
+        
+    def forward(self, x):
+        <span class="code-comment"># Swin Transformer V2 分支</span>
+        swin_features = self.swin_model(x)
+        swin_features = self.dropout(swin_features)
+        swin_output = self.swin_classifier(swin_features)
+        swin_probs = torch.softmax(swin_output, dim=1)
+        <span class="code-comment"># EfficientNet V2 分支</span>
+        efficientnet_features = self.efficientnet_model(x)
+        efficientnet_features = self.dropout(efficientnet_features)
+        efficientnet_output = self.efficientnet_classifier(efficientnet_features)
+        efficientnet_probs = torch.softmax(efficientnet_output, dim=1)
+        <span class="code-comment"># 平均概率</span>
+        avg_probs = (swin_probs + efficientnet_probs) / 2
+        
+        return avg_probs, swin_probs, efficientnet_probs
+
+model = SwinEfficientNetDualModel(num_classes=4)</code></pre>
+                </div>
+            </div>            
+            <p>模型训练时，对Swin Transformer V2分支和EfficientNet V2分支分别计算其损失，取其平均值作为损失函数。采用AdamW优化器，初始学习率是0.001，权重衰减值是0.0001，训练50个epoch，取验证集上准确率最高的模型作为最优模型。</p>
+        </section>
+        
+        <!-- 模型评估与可视化 -->
+        <section id="evaluation" class="section">
+            <h2><i class="fas fa-chart-line"></i> 模型评估与可视化</h2>
+            <h3>训练过程可视化</h3>
+            <p>如下图，训练50个epoch时模型已达到收敛，但数据增强明显减轻了模型的过拟合。</p>
+            <div class="image-container">
+                <div class="image-title">模型训练过程曲线</div>
+                <div class="multi-chart-container">
+                    <div class="subplot">
+                        <div class="subplot-title">进行数据增强</div>
+                        <div class="subplot-image" style="background-image: url('images/training_history.png');"></div>
+                    </div>
+                    <div class="subplot">
+                        <div class="subplot-title">不进行数据增强</div>
+                        <div class="subplot-image" style="background-image: url('images/training_history0.png');"></div>
+                    </div>
+                </div>            
+                </div>
+            </div>
+            <h3>混淆矩阵</h3>
+            <p>如下图，经数据增强，模型在测试集上的预测表现整体得到优化，准确率由78.00%上升至89.50%。</p>
+            <div class="image-container">
+                <div class="image-title">混淆矩阵</div>
+                <div class="multi-chart-container">
+                    <div class="subplot">
+                        <div class="subplot-title">进行数据增强</div>
+                        <div class="subplot-image2" style="background-image: url('images/confusion_matrix.png');"></div>
+                    </div>
+                    <div class="subplot">
+                        <div class="subplot-title">不进行数据增强</div>
+                        <div class="subplot-image2" style="background-image: url('images/confusion_matrix0.png');"></div>
+                    </div>
+                </div>            
+                </div>
+            </div>
+            <h3>分类报告</h3>
+            <p>如下表，各个类别的精确率、召回率、F1分数几乎都因数据增强得到提升，可以说数据增强对模型性能的正向影响是全面的。</p>
+            <div class="center-table-wrapper">
+                <div class="table-container table-narrow">
+                    <table class="table-zebra">
+                        <caption>分类报告</caption>
+                        <thead>
+                            <tr>
+                                <th>数据增强</th>
+                                <th>类别</th>
+                                <th>精确率</th>
+                                <th>召回率</th>
+                                <th>F1分数</th>
+                                <th>支持数</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td rowspan="5">是</td>
+                                <td>glioma_tumor</td>
+                                <td>0.9091</td>
+                                <td>0.9500</td>
+                                <td>0.9291</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>meningioma_tumor</td>
+                                <td>0.8326</td>
+                                <td>0.8950</td>
+                                <td>0.8627</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>Normal</td>
+                                <td>0.8889</td>
+                                <td>0.8400</td>
+                                <td>0.8638</td>
+                                <td>200</td>
+                            </tr>
+                                <td>pituitary_tumor</td>
+                                <td>0.9572</td>
+                                <td>0.8950</td>
+                                <td>0.9251</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>平均</td>
+                                <td>0.8969</td>
+                                <td>0.8950</td>
+                                <td>0.8951</td>
+                                <td>800</td>
+                            </tr>
+                            <tr>
+                                <td rowspan="5">否</td>
+                                <td>glioma_tumor</td>
+                                <td>0.8297</td>
+                                <td>0.9500</td>
+                                <td>0.8858</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>meningioma_tumor</td>
+                                <td>0.7371</td>
+                                <td>0.7150</td>
+                                <td>0.7259</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>Normal</td>
+                                <td>0.7806</td>
+                                <td>0.6050</td>
+                                <td>0.6817</td>
+                                <td>200</td>
+                            </tr>
+                                <td>pituitary_tumor</td>
+                                <td>0.7658</td>
+                                <td>0.8500</td>
+                                <td>0.8057</td>
+                                <td>200</td>
+                            </tr>
+                            <tr>
+                                <td>平均</td>
+                                <td>0.7783</td>
+                                <td>0.7800</td>
+                                <td>0.7748</td>
+                                <td>800</td>
+                            </tr>
+                         </tbody>
+                    </table>
+                </div>
+            </div>    
+<p class="table-note">注：“平均”一行的精确率、召回率、F1分数是各类别相应指标的算术平均值，支持数（样本量）是各类别的支持数之和。</p>
+        </section>
+        
+        <section id="conclusion" class="section">
+            <h2><i class="fas fa-flag-checkered"></i> 结论</h2>
+            <ul>
+                <li>Swin Transformer V2、EfficientNetV2双分支神经网络能较好地识别脑MRI的特征进行准确率较高的分类。</li>
+                <li>数据增强明显提升了模型的泛化能力，加强了模型在各类别的预测性能，使模型的准确率达到89.50%。</li>
+                <li>模型的准确率距100%仍有一定的差距，可能是因为脑MRI来自于异质性较强的患者群体，兼之脑MRI的拍摄角度、深度、方法、软件等存在异质性，使得脑MRI本身存在一定的异质性，不利于模型做出准确诊断；同时脑MRI也可能无法完全反映脑肿瘤的状况，不宜作为脑肿瘤诊断的唯一依据。</li>
+            </ul>
+        </section>
+    </main>
+    
+    <!-- 返回顶部按钮 -->
+    <div class="scroll-hint" id="scrollTop">
+        <i class="fas fa-arrow-up"></i>
+    </div>
+    
+    <script>
+        // 左侧目录点击效果
+        document.querySelectorAll('.sidebar-nav a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                // 移除所有active类
+                document.querySelectorAll('.sidebar-nav a').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                // 为当前点击的链接添加active类
+                this.classList.add('active');
+                
+                // 平滑滚动到目标位置
+                const targetId = this.getAttribute('href');
+                const targetElement = document.querySelector(targetId);
+                if(targetElement) {
+                    e.preventDefault();
+                    window.scrollTo({
+                        top: targetElement.offsetTop - 20,
+                        behavior: 'smooth'
+                    });
+                }
+            });
+        });
+        
+        // 滚动时更新目录高亮
+        window.addEventListener('scroll', function() {
+            const sections = document.querySelectorAll('.section');
+            const navLinks = document.querySelectorAll('.sidebar-nav a');
+            
+            let currentSectionId = '';
+            
+            sections.forEach(section => {
+                const sectionTop = section.offsetTop - 100;
+                const sectionHeight = section.clientHeight;
+                
+                if(window.scrollY >= sectionTop && window.scrollY < sectionTop + sectionHeight) {
+                    currentSectionId = '#' + section.getAttribute('id');
+                }
+            });
+            
+            navLinks.forEach(link => {
+                link.classList.remove('active');
+                if(link.getAttribute('href') === currentSectionId) {
+                    link.classList.add('active');
+                }
+            });
+        });
+        
+        // 返回顶部功能
+        document.getElementById('scrollTop').addEventListener('click', function() {
+            window.scrollTo({
+                top: 0,
+                behavior: 'smooth'
+            });
+        });
+        
+        // 页面加载后默认高亮第一个目录项
+        window.addEventListener('load', function() {
+            if(window.location.hash) {
+                const hash = window.location.hash;
+                document.querySelectorAll('.sidebar-nav a').forEach(link => {
+                    link.classList.remove('active');
+                    if(link.getAttribute('href') === hash) {
+                        link.classList.add('active');
+                    }
+                });
+            }
+
+            // 添加表格行悬停效果
+            const tableRows = document.querySelectorAll('tbody tr');
+            tableRows.forEach(row => {
+                row.addEventListener('mouseenter', function() {
+                    this.style.transform = 'translateX(5px)';
+                    this.style.transition = 'transform 0.2s ease';
+                });
+                
+                row.addEventListener('mouseleave', function() {
+                    this.style.transform = 'translateX(0)';
+                });
+            });
+            
+            // 添加图像悬停效果
+            const subplots = document.querySelectorAll('.subplot');
+            subplots.forEach(subplot => {
+                subplot.addEventListener('mouseenter', function() {
+                    this.style.boxShadow = '0 8px 20px rgba(0, 0, 0, 0.15)';
+                });
+                
+                subplot.addEventListener('mouseleave', function() {
+                    this.style.boxShadow = '0 3px 10px rgba(0, 0, 0, 0.08)';
+                });
+            });
+        });
+    </script>
+    <script disable-devtool-auto="" src="https://cdn.jsdelivr.net/npm/disable-devtool"></script>
+</body>
+</html>
